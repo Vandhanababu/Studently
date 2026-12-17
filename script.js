@@ -1,693 +1,934 @@
 
-/* =====================================
-   STUDENTLY - STUDENT ANALYZER
-===================================== */
+/* =========================================
+   STUDENTLY - SMART STUDENT ANALYZER
+   Advanced JavaScript
+   ========================================= */
 
-// DATABASE
+/* ---------- DATA STORAGE ---------- */
+
+const STORAGE_KEY = "studently_advanced_data";
+
 const defaultData = {
-  name: "Student",
-  skills: [],
-  tasks: [],
-  schedules: [],
-  goals: [],
-  sessions: []
+    tasks: [],
+    skills: [],
+    schedules: [],
+    goals: [],
+    studySessions: [],
+    profile: {
+        name: "Student"
+    }
 };
 
 let data;
 
 try {
-  data = {
-    ...defaultData,
-    ...JSON.parse(localStorage.getItem("studentlyData") || "{}")
-  };
-} catch {
-  data = structuredClone(defaultData);
+    data = {
+        ...defaultData,
+        ...JSON.parse(localStorage.getItem(STORAGE_KEY))
+    };
+
+    data.profile = {
+        ...defaultData.profile,
+        ...(data.profile || {})
+    };
+} catch (error) {
+    data = structuredClone(defaultData);
 }
 
 function saveData() {
-  localStorage.setItem("studentlyData", JSON.stringify(data));
-  renderAll();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
-// SECURITY: Escape user-entered text before displaying it
-function safe(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
+/* ---------- HELPER FUNCTIONS ---------- */
+
+const $ = (selector) => document.querySelector(selector);
+
+const $$ = (selector) => document.querySelectorAll(selector);
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
-// NAVIGATION
-function showPage(pageId) {
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.remove("active-page");
-  });
-
-  document.getElementById(pageId).classList.add("active-page");
-
-  document.querySelectorAll(".nav-link").forEach(link => {
-    link.classList.toggle(
-      "active",
-      link.dataset.section === pageId
-    );
-  });
-
-  const names = {
-    dashboard: "Dashboard",
-    skills: "Skill Analyzer",
-    planner: "Study Planner",
-    tasks: "My Tasks",
-    time: "Time Tracker",
-    goals: "My Goals",
-    analytics: "Analytics"
-  };
-
-  document.getElementById("pageName").textContent = names[pageId];
-
-  if (pageId === "analytics") renderCharts();
+function todayString() {
+    const date = new Date();
+    const offset = date.getTimezoneOffset() * 60000;
+    return new Date(date.getTime() - offset)
+        .toISOString()
+        .slice(0, 10);
 }
 
-document.querySelectorAll(".nav-link").forEach(link => {
-  link.addEventListener("click", event => {
-    event.preventDefault();
-    showPage(link.dataset.section);
-    history.replaceState(null, "", "#" + link.dataset.section);
-  });
-});
+function formatDate(dateString) {
+    if (!dateString) return "No date";
 
-// MODALS
-function openModal(id) {
-  document.getElementById(id).classList.add("show");
+    return new Date(dateString + "T00:00:00")
+        .toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric"
+        });
 }
 
-function closeModal(id) {
-  document.getElementById(id).classList.remove("show");
-}
+function showMessage(message) {
+    let toast = $("#toast");
 
-document.querySelectorAll(".modal").forEach(modal => {
-  modal.addEventListener("click", event => {
-    if (event.target === modal) {
-      modal.classList.remove("show");
+    if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "toast";
+        toast.style.cssText = `
+            position:fixed;
+            bottom:25px;
+            right:25px;
+            background:#25243d;
+            color:white;
+            padding:14px 20px;
+            border-radius:10px;
+            font-size:13px;
+            z-index:2000;
+            box-shadow:0 5px 20px #0002;
+        `;
+        document.body.appendChild(toast);
     }
-  });
-});
 
-// PROFILE
+    toast.textContent = message;
+    toast.style.display = "block";
+
+    clearTimeout(toast.hideTimer);
+    toast.hideTimer = setTimeout(() => {
+        toast.style.display = "none";
+    }, 2500);
+}
+
+/* ---------- DATE AND PROFILE ---------- */
+
+function updateDate() {
+    const dateElement = $("#current-date");
+
+    if (dateElement) {
+        dateElement.textContent = new Date().toLocaleDateString(
+            "en-IN",
+            {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            }
+        ).toUpperCase();
+    }
+}
+
 function updateProfile() {
-  document.getElementById("sideName").textContent = data.name;
-  document.getElementById("welcomeTitle").textContent =
-    `Welcome back, ${data.name}!`;
+    const name = data.profile.name || "Student";
 
-  document.getElementById("profileButton").textContent =
-    data.name.charAt(0).toUpperCase();
+    const welcome = $(".welcome-section h1");
 
-  document.getElementById("profileName").value = data.name;
+    if (welcome) {
+        welcome.innerHTML =
+            `Welcome back, ${escapeHTML(name)}! <span>👋</span>`;
+    }
+
+    const sidebarName = $(".sidebar-profile h4");
+
+    if (sidebarName) {
+        sidebarName.textContent = name;
+    }
+
+    const avatar = $(".sidebar-profile .avatar");
+    const topAvatar = $(".top-avatar");
+
+    if (avatar) avatar.textContent = name.charAt(0).toUpperCase();
+    if (topAvatar) topAvatar.textContent = name.charAt(0).toUpperCase();
+
+    const profileInput = $("#student-name");
+
+    if (profileInput) {
+        profileInput.value = name;
+    }
 }
 
-document.getElementById("profileButton").addEventListener("click", () => {
-  openModal("profileModal");
-});
+/* ---------- NAVIGATION ---------- */
 
-document.getElementById("profileForm").addEventListener("submit", event => {
-  event.preventDefault();
-  data.name = document.getElementById("profileName").value.trim() || "Student";
-  saveData();
-  closeModal("profileModal");
-});
+function navigateTo(pageId) {
+    const target = document.getElementById(pageId);
 
-document.getElementById("clearData").addEventListener("click", () => {
-  if (confirm("Are you sure? All your saved student data will be erased.")) {
-    localStorage.removeItem("studentlyData");
-    location.reload();
-  }
-});
+    if (!target || !target.classList.contains("page")) return;
 
-// ADD SKILL
-document.getElementById("skillForm").addEventListener("submit", event => {
-  event.preventDefault();
-
-  const name = document.getElementById("skillName").value.trim();
-  const level = Number(document.getElementById("skillLevel").value);
-
-  if (!name || !Number.isFinite(level) || level < 0 || level > 100) {
-    alert("Enter a valid skill name and percentage.");
-    return;
-  }
-
-  data.skills.push({
-    id: Date.now(),
-    name,
-    category: document.getElementById("skillCategory").value,
-    level
-  });
-
-  event.target.reset();
-  saveData();
-  closeModal("skillModal");
-});
-
-// SKILL ACTIONS
-function changeSkill(id, amount) {
-  const skill = data.skills.find(item => item.id === id);
-  if (!skill) return;
-
-  skill.level = Math.max(0, Math.min(100, skill.level + amount));
-  saveData();
-}
-
-function deleteSkill(id) {
-  if (!confirm("Delete this skill?")) return;
-  data.skills = data.skills.filter(item => item.id !== id);
-  saveData();
-}
-
-// ADD TASK
-document.getElementById("taskForm").addEventListener("submit", event => {
-  event.preventDefault();
-
-  const name = document.getElementById("taskName").value.trim();
-  const date = document.getElementById("taskDate").value;
-
-  if (!name || !date) return;
-
-  data.tasks.push({
-    id: Date.now(),
-    name,
-    priority: document.getElementById("taskPriority").value,
-    date,
-    completed: false
-  });
-
-  event.target.reset();
-  saveData();
-  closeModal("taskModal");
-});
-
-// TASK FILTER
-let currentFilter = "all";
-
-document.querySelectorAll(".filter-btn").forEach(button => {
-  button.addEventListener("click", () => {
-    currentFilter = button.dataset.filter;
-
-    document.querySelectorAll(".filter-btn").forEach(btn => {
-      btn.classList.toggle("active", btn === button);
+    $$(".page").forEach(page => {
+        page.classList.remove("active");
     });
 
-    renderTasks();
-  });
+    target.classList.add("active");
+
+    $$(".nav-link[data-page]").forEach(link => {
+        link.classList.toggle(
+            "active",
+            link.dataset.page === pageId
+        );
+    });
+
+    const title = $("#page-title");
+
+    if (title) {
+        title.textContent = pageId.charAt(0).toUpperCase() +
+            pageId.slice(1);
+    }
+
+    if (pageId === "analytics") {
+        renderAnalyticsChart();
+    }
+
+    if (pageId === "dashboard") {
+        setTimeout(renderCharts, 50);
+    }
+
+    window.location.hash = pageId;
+}
+
+$$(".nav-link[data-page]").forEach(link => {
+    link.addEventListener("click", event => {
+        event.preventDefault();
+        navigateTo(link.dataset.page);
+    });
+});
+
+$$("[data-navigate]").forEach(button => {
+    button.addEventListener("click", () => {
+        navigateTo(button.dataset.navigate);
+    });
+});
+
+/* ---------- MODAL MANAGEMENT ---------- */
+
+function openModal(id) {
+    const modal = document.getElementById(id);
+
+    if (modal) {
+        modal.classList.add("show");
+    }
+}
+
+function closeModal(modal) {
+    modal.classList.remove("show");
+}
+
+$$("[data-open]").forEach(button => {
+    button.addEventListener("click", () => {
+        openModal(button.dataset.open);
+    });
+});
+
+$$("[data-close]").forEach(button => {
+    button.addEventListener("click", () => {
+        closeModal(button.closest(".modal"));
+    });
+});
+
+$$(".modal").forEach(modal => {
+    modal.addEventListener("click", event => {
+        if (event.target === modal) {
+            closeModal(modal);
+        }
+    });
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        $$(".modal.show").forEach(closeModal);
+    }
+});
+
+/* ---------- TASK MANAGEMENT ---------- */
+
+$("#task-form").addEventListener("submit", event => {
+    event.preventDefault();
+
+    const title = $("#task-title").value.trim();
+    const date = $("#task-date").value;
+    const priority = $("#task-priority").value;
+
+    if (!title || !date) return;
+
+    data.tasks.push({
+        id: Date.now(),
+        title,
+        date,
+        priority,
+        completed: false
+    });
+
+    saveData();
+    renderAll();
+
+    event.target.reset();
+    closeModal($("#task-modal"));
+
+    showMessage("Task added successfully!");
 });
 
 function toggleTask(id) {
-  const task = data.tasks.find(item => item.id === id);
-  if (!task) return;
+    const task = data.tasks.find(item => item.id === id);
 
-  task.completed = !task.completed;
-  saveData();
+    if (!task) return;
+
+    task.completed = !task.completed;
+
+    saveData();
+    renderAll();
 }
 
 function deleteTask(id) {
-  if (!confirm("Delete this task?")) return;
+    data.tasks = data.tasks.filter(item => item.id !== id);
 
-  data.tasks = data.tasks.filter(item => item.id !== id);
-  saveData();
+    saveData();
+    renderAll();
+
+    showMessage("Task deleted!");
 }
 
-// ADD STUDY SCHEDULE
-document.getElementById("scheduleForm").addEventListener("submit", event => {
-  event.preventDefault();
+function taskHTML(task) {
+    const completedClass = task.completed ? "task-completed" : "";
 
-  const subject = document.getElementById("scheduleSubject").value.trim();
-  const time = document.getElementById("scheduleTime").value;
-  const duration = Number(document.getElementById("scheduleDuration").value);
+    const priorityClass = task.priority.toLowerCase();
 
-  if (!subject || !time || !Number.isFinite(duration) || duration < 1) return;
+    return `
+        <div class="task-item ${completedClass}">
+            <input
+                type="checkbox"
+                ${task.completed ? "checked" : ""}
+                onchange="toggleTask(${task.id})"
+                aria-label="Complete task"
+            >
 
-  data.schedules.push({
-    id: Date.now(),
-    subject,
-    time,
-    duration
-  });
+            <div class="task-info">
+                <h4>${escapeHTML(task.title)}</h4>
+                <p>Due: ${formatDate(task.date)}</p>
+            </div>
 
-  event.target.reset();
-  saveData();
-  closeModal("scheduleModal");
+            <span class="priority ${priorityClass}">
+                ${escapeHTML(task.priority)}
+            </span>
+
+            <button
+                onclick="deleteTask(${task.id})"
+                aria-label="Delete task"
+                style="background:none;color:#999;padding:5px;"
+            >
+                <i class="fa-solid fa-trash"></i>
+            </button>
+        </div>
+    `;
+}
+
+function renderTasks() {
+    const recent = $("#recent-tasks");
+    const all = $("#all-tasks");
+
+    const sorted = [...data.tasks].sort((a, b) =>
+        b.id - a.id
+    );
+
+    if (recent) {
+        recent.innerHTML = sorted.length
+            ? sorted.slice(0, 4).map(taskHTML).join("")
+            : `<div class="empty-state">
+                <i class="fa-solid fa-clipboard-list"></i>
+                <p>No tasks yet. Add your first task!</p>
+               </div>`;
+    }
+
+    if (all) {
+        all.innerHTML = sorted.length
+            ? sorted.map(taskHTML).join("")
+            : `<p class="empty-state">No tasks added yet.</p>`;
+    }
+}
+
+/* ---------- SKILL MANAGEMENT ---------- */
+
+$("#skill-form").addEventListener("submit", event => {
+    event.preventDefault();
+
+    const name = $("#skill-name").value.trim();
+    const level = $("#skill-level").value;
+
+    if (!name) return;
+
+    data.skills.push({
+        id: Date.now(),
+        name,
+        level
+    });
+
+    saveData();
+    renderAll();
+
+    event.target.reset();
+    closeModal($("#skill-modal"));
+
+    showMessage("Skill added successfully!");
+});
+
+function deleteSkill(id) {
+    data.skills = data.skills.filter(skill => skill.id !== id);
+
+    saveData();
+    renderAll();
+
+    showMessage("Skill removed!");
+}
+
+function renderSkills() {
+    const container = $("#skills-list");
+
+    if (!container) return;
+
+    if (!data.skills.length) {
+        container.innerHTML =
+            `<p class="empty-state">No skills added yet.</p>`;
+        return;
+    }
+
+    container.innerHTML = data.skills.map(skill => `
+        <div class="skill-item">
+            <div>
+                <h4>${escapeHTML(skill.name)}</h4>
+                <p style="font-size:11px;color:#85879b;margin-top:5px;">
+                    ${escapeHTML(skill.level)}
+                </p>
+            </div>
+
+            <button
+                onclick="deleteSkill(${skill.id})"
+                style="background:none;color:#e36b75;"
+            >
+                <i class="fa-solid fa-trash"></i>
+            </button>
+        </div>
+    `).join("");
+}
+
+/* ---------- STUDY SCHEDULE ---------- */
+
+$("#schedule-form").addEventListener("submit", event => {
+    event.preventDefault();
+
+    const subject = $("#schedule-subject").value.trim();
+    const date = $("#schedule-date").value;
+    const time = $("#schedule-time").value;
+
+    if (!subject || !date || !time) return;
+
+    data.schedules.push({
+        id: Date.now(),
+        subject,
+        date,
+        time
+    });
+
+    saveData();
+    renderAll();
+
+    event.target.reset();
+    closeModal($("#schedule-modal"));
+
+    showMessage("Study schedule saved!");
 });
 
 function deleteSchedule(id) {
-  data.schedules = data.schedules.filter(item => item.id !== id);
-  saveData();
+    data.schedules = data.schedules.filter(item => item.id !== id);
+
+    saveData();
+    renderAll();
+
+    showMessage("Schedule deleted!");
 }
 
-// GOALS
-document.getElementById("goalForm").addEventListener("submit", event => {
-  event.preventDefault();
+function renderSchedules() {
+    const container = $("#schedule-list");
 
-  const name = document.getElementById("goalName").value.trim();
-  const date = document.getElementById("goalDate").value;
+    if (!container) return;
 
-  if (!name || !date) return;
+    const schedules = [...data.schedules].sort((a, b) =>
+        (a.date + a.time).localeCompare(b.date + b.time)
+    );
 
-  data.goals.push({
-    id: Date.now(),
-    name,
-    date,
-    progress: 0
-  });
+    container.innerHTML = schedules.length
+        ? schedules.map(item => `
+            <div class="schedule-item">
+                <div>
+                    <h4>${escapeHTML(item.subject)}</h4>
+                    <p style="font-size:10px;color:#85879b;margin-top:5px;">
+                        ${formatDate(item.date)} · ${escapeHTML(item.time)}
+                    </p>
+                </div>
 
-  event.target.reset();
-  saveData();
-  closeModal("goalModal");
+                <button
+                    onclick="deleteSchedule(${item.id})"
+                    style="background:none;color:#e36b75;"
+                >
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        `).join("")
+        : `<p class="empty-state">No schedules added yet.</p>`;
+}
+
+/* ---------- GOAL MANAGEMENT ---------- */
+
+$("#goal-form").addEventListener("submit", event => {
+    event.preventDefault();
+
+    const title = $("#goal-title").value.trim();
+    const deadline = $("#goal-deadline").value;
+
+    if (!title || !deadline) return;
+
+    data.goals.push({
+        id: Date.now(),
+        title,
+        deadline,
+        completed: false
+    });
+
+    saveData();
+    renderAll();
+
+    event.target.reset();
+    closeModal($("#goal-modal"));
+
+    showMessage("New goal created!");
 });
 
-function updateGoal(id, amount) {
-  const goal = data.goals.find(item => item.id === id);
-  if (!goal) return;
+function toggleGoal(id) {
+    const goal = data.goals.find(item => item.id === id);
 
-  goal.progress = Math.max(0, Math.min(100, goal.progress + amount));
-  saveData();
+    if (!goal) return;
+
+    goal.completed = !goal.completed;
+
+    saveData();
+    renderAll();
 }
 
 function deleteGoal(id) {
-  if (!confirm("Delete this goal?")) return;
-  data.goals = data.goals.filter(item => item.id !== id);
-  saveData();
+    data.goals = data.goals.filter(item => item.id !== id);
+
+    saveData();
+    renderAll();
+
+    showMessage("Goal deleted!");
 }
 
-// TIME TRACKER
-let startTime = null;
+function renderGoals() {
+    const container = $("#goals-list");
+
+    if (!container) return;
+
+    container.innerHTML = data.goals.length
+        ? data.goals.map(goal => `
+            <div class="goal-item">
+                <div>
+                    <h4 style="${goal.completed ? "text-decoration:line-through;color:#999;" : ""}">
+                        ${escapeHTML(goal.title)}
+                    </h4>
+                    <p style="font-size:10px;color:#85879b;margin-top:5px;">
+                        Target: ${formatDate(goal.deadline)}
+                    </p>
+                </div>
+
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <label style="font-size:10px;">
+                        <input
+                            type="checkbox"
+                            ${goal.completed ? "checked" : ""}
+                            onchange="toggleGoal(${goal.id})"
+                        >
+                        Done
+                    </label>
+
+                    <button
+                        onclick="deleteGoal(${goal.id})"
+                        style="background:none;color:#e36b75;"
+                    >
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `).join("")
+        : `<p class="empty-state">No goals added yet.</p>`;
+}
+
+/* ---------- STUDY TIMER ---------- */
+
+let remainingSeconds = 25 * 60;
 let timerInterval = null;
-let elapsedSeconds = 0;
-
-const timerDisplay = document.getElementById("timerDisplay");
-const timerStatus = document.getElementById("timerStatus");
-
-function formatTime(seconds) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = seconds % 60;
-
-  return [hours, minutes, secs]
-    .map(value => String(value).padStart(2, "0"))
-    .join(":");
-}
+let sessionStart = null;
 
 function updateTimerDisplay() {
-  let seconds = elapsedSeconds;
+    const minutes = Math.floor(remainingSeconds / 60);
+    const seconds = remainingSeconds % 60;
 
-  if (startTime !== null) {
-    seconds += Math.floor((Date.now() - startTime) / 1000);
-  }
-
-  timerDisplay.textContent = formatTime(seconds);
+    $("#timer-display").textContent =
+        `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-document.getElementById("startTimer").addEventListener("click", () => {
-  if (startTime !== null) return;
+function startTimer() {
+    if (timerInterval) return;
 
-  startTime = Date.now();
-  timerStatus.textContent = "Your focus session is running. Keep going!";
+    sessionStart = Date.now();
 
-  timerInterval = setInterval(updateTimerDisplay, 1000);
-});
+    timerInterval = setInterval(() => {
+        remainingSeconds--;
 
-document.getElementById("stopTimer").addEventListener("click", () => {
-  if (startTime === null) return;
+        updateTimerDisplay();
 
-  elapsedSeconds += Math.floor((Date.now() - startTime) / 1000);
-  startTime = null;
+        if (remainingSeconds <= 0) {
+            finishStudySession();
+        }
+    }, 1000);
 
-  clearInterval(timerInterval);
-  timerInterval = null;
-  updateTimerDisplay();
+    $("#start-timer").innerHTML =
+        '<i class="fa-solid fa-pause"></i> Pause';
+}
 
-  if (elapsedSeconds >= 1) {
-    data.sessions.push({
-      id: Date.now(),
-      subject: document.getElementById("timerSubject").value.trim() || "Study Session",
-      seconds: elapsedSeconds,
-      date: new Date().toLocaleDateString("en-CA")
+function pauseTimer() {
+    if (!timerInterval) return;
+
+    clearInterval(timerInterval);
+    timerInterval = null;
+
+    if (sessionStart) {
+        const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+        addStudyTime(elapsed);
+        sessionStart = null;
+    }
+
+    $("#start-timer").innerHTML =
+        '<i class="fa-solid fa-play"></i> Resume';
+
+    saveData();
+    updateDashboard();
+}
+
+function finishStudySession() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+
+    const sessionSeconds = 25 * 60;
+    addStudyTime(sessionSeconds);
+
+    remainingSeconds = 25 * 60;
+    sessionStart = null;
+
+    updateTimerDisplay();
+    $("#start-timer").innerHTML =
+        '<i class="fa-solid fa-play"></i> Start';
+
+    saveData();
+    renderAll();
+
+    showMessage("🎉 Focus session completed! Great work!");
+}
+
+function addStudyTime(seconds) {
+    if (seconds <= 0) return;
+
+    data.studySessions.push({
+        date: todayString(),
+        seconds
     });
 
-    elapsedSeconds = 0;
     saveData();
-    timerStatus.textContent = "Session saved successfully!";
-  } else {
-    timerStatus.textContent = "Session too short to save.";
-  }
+}
+
+$("#start-timer").addEventListener("click", () => {
+    if (timerInterval) {
+        pauseTimer();
+    } else {
+        startTimer();
+    }
 });
 
-document.getElementById("resetTimer").addEventListener("click", () => {
-  if (startTime !== null) {
-    timerStatus.textContent = "Stop your session before resetting.";
-    return;
-  }
+$("#reset-timer").addEventListener("click", () => {
+    if (timerInterval) {
+        pauseTimer();
+    }
 
-  elapsedSeconds = 0;
-  updateTimerDisplay();
-  timerStatus.textContent = "Timer reset. Ready to focus?";
+    remainingSeconds = 25 * 60;
+    updateTimerDisplay();
+
+    $("#start-timer").innerHTML =
+        '<i class="fa-solid fa-play"></i> Start';
 });
 
-// RENDER SKILLS
-function renderSkills() {
-  const container = document.getElementById("skillList");
+/* ---------- STUDY STATISTICS ---------- */
 
-  if (!data.skills.length) {
-    container.innerHTML = '<div class="empty">No skills added yet. Start building your skill portfolio!</div>';
-    return;
-  }
-
-  container.innerHTML = data.skills.map(skill => `
-    <div class="skill-item">
-      <div class="skill-info">
-        <div>
-          <strong>${safe(skill.name)}</strong>
-          <small style="display:block;color:#8993a7;margin-top:5px">
-            ${safe(skill.category)}
-          </small>
-        </div>
-        <span>${skill.level}%</span>
-      </div>
-      <div class="progress-track">
-        <div class="progress-fill" style="width:${skill.level}%"></div>
-      </div>
-      <div class="item-actions" style="margin-top:12px">
-        <button class="icon-btn" onclick="changeSkill(${skill.id},5)">+5%</button>
-        <button class="icon-btn" onclick="changeSkill(${skill.id},-5)">-5%</button>
-        <button class="icon-btn" onclick="deleteSkill(${skill.id})">Delete</button>
-      </div>
-    </div>
-  `).join("");
+function getTodayStudySeconds() {
+    return data.studySessions
+        .filter(session => session.date === todayString())
+        .reduce((total, session) => total + session.seconds, 0);
 }
 
-// RENDER TASKS
-function renderTasks() {
-  const container = document.getElementById("taskList");
+function getWeekStudySeconds() {
+    const today = new Date();
+    const start = new Date(today);
 
-  let tasks = [...data.tasks];
+    start.setDate(today.getDate() - 6);
+    start.setHours(0, 0, 0, 0);
 
-  if (currentFilter === "pending") {
-    tasks = tasks.filter(task => !task.completed);
-  }
-
-  if (currentFilter === "completed") {
-    tasks = tasks.filter(task => task.completed);
-  }
-
-  tasks.sort((a, b) => a.date.localeCompare(b.date));
-
-  if (!tasks.length) {
-    container.innerHTML = '<div class="empty">No tasks here. Add a new task to get started!</div>';
-    return;
-  }
-
-  container.innerHTML = tasks.map(task => `
-    <div class="task-item">
-      <div class="item-main">
-        <div>
-          <strong class="${task.completed ? "done" : ""}">${safe(task.name)}</strong>
-          <small>Due: ${safe(task.date)}</small>
-        </div>
-      </div>
-      <div class="item-actions">
-        <span class="priority ${safe(task.priority)}">${safe(task.priority)}</span>
-        <button class="icon-btn" onclick="toggleTask(${task.id})">
-          ${task.completed ? "Undo" : "Complete"}
-        </button>
-        <button class="icon-btn" onclick="deleteTask(${task.id})">×</button>
-      </div>
-    </div>
-  `).join("");
+    return data.studySessions
+        .filter(session => {
+            const sessionDate = new Date(session.date + "T00:00:00");
+            return sessionDate >= start && sessionDate <= today;
+        })
+        .reduce((total, session) => total + session.seconds, 0);
 }
 
-// RENDER SCHEDULE
-function renderSchedules() {
-  const container = document.getElementById("scheduleList");
+function updateDashboard() {
+    const completed = data.tasks.filter(task => task.completed).length;
+    const activeGoals = data.goals.filter(goal => !goal.completed).length;
+    const totalTasks = data.tasks.length;
 
-  const schedules = [...data.schedules].sort((a,b) =>
-    a.time.localeCompare(b.time)
-  );
+    const weekSeconds = getWeekStudySeconds();
+    const todaySeconds = getTodayStudySeconds();
 
-  if (!schedules.length) {
-    container.innerHTML = '<div class="empty">Your timetable is empty. Add your first study session!</div>';
-    return;
-  }
+    const hours = (weekSeconds / 3600).toFixed(1);
 
-  container.innerHTML = schedules.map(item => `
-    <div class="schedule-item">
-      <div class="item-main">
-        <div class="stat-icon blue">◷</div>
-        <div>
-          <strong>${safe(item.subject)}</strong>
-          <small>${safe(item.time)} · ${item.duration} minutes</small>
-        </div>
-      </div>
-      <button class="icon-btn" onclick="deleteSchedule(${item.id})">Remove</button>
-    </div>
-  `).join("");
+    $("#study-hours").textContent = `${hours} hrs`;
+    $("#completed-tasks").textContent = completed;
+    $("#active-goals").textContent = activeGoals;
+
+    const productivity = totalTasks
+        ? Math.round((completed / totalTasks) * 100)
+        : 0;
+
+    $("#productivity-score").textContent = `${productivity}%`;
+
+    const dailyGoal = 120 * 60;
+    const progress = Math.min(100, Math.round((todaySeconds / dailyGoal) * 100));
+
+    $("#goal-percentage").textContent = `${progress}%`;
+
+    $(".progress-circle").style.background =
+        `conic-gradient(#6258e8 ${progress * 3.6}deg, #eeeeF7 0deg)`;
+
+    const todayMinutes = Math.floor(todaySeconds / 60);
+
+    $("#today-study-time").textContent =
+        `${todayMinutes} min`;
 }
 
-// RENDER GOALS
-function renderGoals() {
-  const container = document.getElementById("goalList");
+/* ---------- CHARTS ---------- */
 
-  if (!data.goals.length) {
-    container.innerHTML = '<div class="empty">No goals yet. Set your first target today!</div>';
-    return;
-  }
+let studyChart = null;
+let skillChart = null;
+let analyticsChart = null;
 
-  container.innerHTML = data.goals.map(goal => `
-    <div class="goal-card">
-      <span class="small-pill">PERSONAL GOAL</span>
-      <h3>${safe(goal.name)}</h3>
-      <p>Target date: ${safe(goal.date)}</p>
-      <div class="progress-track">
-        <div class="progress-fill" style="width:${goal.progress}%"></div>
-      </div>
-      <strong>${goal.progress}% completed</strong>
-      <div class="item-actions">
-        <button class="icon-btn" onclick="updateGoal(${goal.id},10)">+10%</button>
-        <button class="icon-btn" onclick="updateGoal(${goal.id},-10)">-10%</button>
-        <button class="icon-btn" onclick="deleteGoal(${goal.id})">Delete</button>
-      </div>
-    </div>
-  `).join("");
+function getWeeklyChartData() {
+    const labels = [];
+    const values = [];
+
+    for (let i = 6; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+
+        const dateString = todayStringFor(date);
+
+        labels.push(date.toLocaleDateString("en-IN", {
+            weekday: "short"
+        }));
+
+        const seconds = data.studySessions
+            .filter(session => session.date === dateString)
+            .reduce((sum, session) => sum + session.seconds, 0);
+
+        values.push(Number((seconds / 3600).toFixed(2)));
+    }
+
+    return { labels, values };
 }
 
-// TIME HISTORY
-function renderHistory() {
-  const container = document.getElementById("timeHistory");
-
-  const sessions = [...data.sessions].reverse();
-
-  if (!sessions.length) {
-    container.innerHTML = '<div class="empty">Your study sessions will appear here.</div>';
-    return;
-  }
-
-  container.innerHTML = sessions.map(session => `
-    <div class="history-item">
-      <div>
-        <strong>${safe(session.subject)}</strong>
-        <small style="display:block;color:#8993a7;margin-top:5px">${safe(session.date)}</small>
-      </div>
-      <strong>${(session.seconds / 3600).toFixed(2)} hours</strong>
-    </div>
-  `).join("");
+function todayStringFor(date) {
+    const offset = date.getTimezoneOffset() * 60000;
+    return new Date(date.getTime() - offset)
+        .toISOString()
+        .slice(0, 10);
 }
-
-// DASHBOARD
-function renderDashboard() {
-  const completed = data.tasks.filter(task => task.completed).length;
-  const total = data.tasks.length;
-  const rate = total ? Math.round(completed / total * 100) : 0;
-
-  const totalSeconds = data.sessions.reduce(
-    (sum, session) => sum + session.seconds, 0
-  );
-
-  const hours = (totalSeconds / 3600).toFixed(1);
-
-  document.getElementById("skillCount").textContent = data.skills.length;
-  document.getElementById("taskCount").textContent = completed;
-  document.getElementById("studyHours").textContent = hours + "h";
-  document.getElementById("goalCount").textContent =
-    data.goals.filter(goal => goal.progress < 100).length;
-
-  document.getElementById("progressPercent").textContent = rate + "%";
-
-  document.getElementById("progressCircle").style.background =
-    `conic-gradient(var(--blue) ${rate}%, #edf0f6 ${rate}%)`;
-
-  document.getElementById("progressMessage").textContent =
-    total ? `${completed} out of ${total} tasks completed` :
-    "Start adding your daily tasks!";
-
-  const preview = document.getElementById("dashboardTasks");
-  const pending = data.tasks.filter(task => !task.completed).slice(0,4);
-
-  preview.innerHTML = pending.length
-    ? pending.map(task => `
-      <div class="task-row">
-        <div>
-          <strong>${safe(task.name)}</strong>
-          <small>Due ${safe(task.date)}</small>
-        </div>
-        <span class="priority ${safe(task.priority)}">${safe(task.priority)}</span>
-      </div>
-    `).join("")
-    : '<div class="empty">You have no pending tasks. Great work!</div>';
-
-  const insights = document.getElementById("insights");
-
-  let messages = [];
-
-  if (total === 0) messages.push("Start by adding daily tasks to monitor your productivity.");
-  if (rate < 50 && total > 0) messages.push("Try completing your pending tasks one at a time.");
-  if (rate >= 80) messages.push("Excellent task completion! Keep maintaining your consistency.");
-  if (data.skills.length === 0) messages.push("Add your technical and soft skills to track your development.");
-
-  if (data.sessions.length === 0) {
-    messages.push("Use the Time Tracker to understand your study habits.");
-  } else {
-    messages.push(`You've recorded ${hours} hours of study. Keep learning consistently!`);
-  }
-
-  insights.innerHTML = messages.map(message =>
-    `<p style="margin-bottom:10px">✦ ${safe(message)}</p>`
-  ).join("");
-
-  document.getElementById("analyticsCompletion").textContent = rate + "%";
-  document.getElementById("analyticsHours").textContent = hours + "h";
-  document.getElementById("analyticsSkills").textContent = data.skills.length;
-  document.getElementById("analyticsGoals").textContent =
-    data.goals.filter(goal => goal.progress === 100).length;
-}
-
-// CHARTS
-let productivityChart = null;
-let skillsChart = null;
 
 function renderCharts() {
-  if (typeof Chart === "undefined") return;
+    if (typeof Chart === "undefined") return;
 
-  const days = [];
+    const studyCanvas = $("#studyChart");
 
-  for (let i = 6; i >= 0; i--) {
-    const date = new Date();
-    date.setDate(date.getDate() - i);
-    days.push(date.toLocaleDateString("en-CA"));
-  }
+    if (studyCanvas) {
+        const chartData = getWeeklyChartData();
 
-  const labels = days.map(day =>
-    new Date(day + "T12:00:00").toLocaleDateString("en-US", {
-      weekday: "short"
-    })
-  );
+        if (studyChart) studyChart.destroy();
 
-  const hours = days.map(day => {
-    const seconds = data.sessions
-      .filter(session => session.date === day)
-      .reduce((sum, session) => sum + session.seconds, 0);
+        studyChart = new Chart(studyCanvas, {
+            type: "bar",
+            data: {
+                labels: chartData.labels,
+                datasets: [{
+                    label: "Study Hours",
+                    data: chartData.values,
+                    backgroundColor: "#8273ed",
+                    borderRadius: 7,
+                    maxBarThickness: 35
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { font: { size: 10 } },
+                        grid: { color: "#f0f0f5" }
+                    },
+                    x: {
+                        ticks: { font: { size: 10 } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
 
-    return Number((seconds / 3600).toFixed(2));
-  });
+    const skillCanvas = $("#skillChart");
 
-  const ctx = document.getElementById("productivityChart");
+    if (skillCanvas) {
+        if (skillChart) skillChart.destroy();
 
-  if (ctx) {
-    if (productivityChart) productivityChart.destroy();
+        const technical = data.skills.filter(skill =>
+            ["Python", "Java", "JavaScript", "HTML", "CSS", "C", "C++", "SQL"]
+                .includes(skill.name)
+        ).length;
 
-    productivityChart = new Chart(ctx, {
-      type: "bar",
-      data: {
-        labels,
-        datasets: [{
-          label: "Study Hours",
-          data: hours,
-          backgroundColor: "#5872ec",
-          borderRadius: 6,
-          barThickness: 23
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          y: { beginAtZero: true, grid: { color: "#edf0f6" } },
-          x: { grid: { display: false } }
-        }
-      }
-    });
-  }
+        const soft = data.skills.length - technical;
 
-  const skillCtx = document.getElementById("skillsChart");
-
-  if (skillCtx) {
-    if (skillsChart) skillsChart.destroy();
-
-    skillsChart = new Chart(skillCtx, {
-      type: "bar",
-      data: {
-        labels: data.skills.map(skill => skill.name),
-        datasets: [{
-          label: "Skill Level",
-          data: data.skills.map(skill => skill.level),
-          backgroundColor: "#5872ec",
-          borderRadius: 6
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          y: { beginAtZero: true, max: 100 }
-        }
-      }
-    });
-  }
+        skillChart = new Chart(skillCanvas, {
+            type: "doughnut",
+            data: {
+                labels: ["Technical", "Soft Skills", "Others"],
+                datasets: [{
+                    data: [
+                        technical,
+                        soft,
+                        data.skills.length === 0 ? 1 : 0
+                    ],
+                    backgroundColor: ["#8067e8", "#3997e8", "#f1a03d"],
+                    borderWidth: 0,
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "72%",
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
 }
 
-// DATE AND INITIALIZATION
+function renderAnalyticsChart() {
+    if (typeof Chart === "undefined") return;
+
+    const canvas = $("#analyticsChart");
+
+    if (!canvas) return;
+
+    if (analyticsChart) analyticsChart.destroy();
+
+    const weekly = getWeeklyChartData();
+
+    analyticsChart = new Chart(canvas, {
+        type: "line",
+        data: {
+            labels: weekly.labels,
+            datasets: [{
+                label: "Study Hours",
+                data: weekly.values,
+                borderColor: "#6258e8",
+                backgroundColor: "rgba(98,88,232,0.12)",
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    });
+}
+
+/* ---------- PROFILE SETTINGS ---------- */
+
+$("#save-profile").addEventListener("click", () => {
+    const name = $("#student-name").value.trim();
+
+    if (!name) {
+        showMessage("Please enter your name.");
+        return;
+    }
+
+    data.profile.name = name;
+
+    saveData();
+    updateProfile();
+
+    showMessage("Profile updated successfully!");
+});
+
+/* ---------- RENDER EVERYTHING ---------- */
+
 function renderAll() {
-  updateProfile();
-  renderSkills();
-  renderTasks();
-  renderSchedules();
-  renderGoals();
-  renderHistory();
-  renderDashboard();
-  renderCharts();
+    renderTasks();
+    renderSkills();
+    renderSchedules();
+    renderGoals();
+    updateDashboard();
+    updateProfile();
+    renderCharts();
 }
 
-document.getElementById("todayDate").textContent =
-  new Date().toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  });
+/* ---------- INITIALIZATION ---------- */
 
-document.getElementById("taskDate").min =
-  new Date().toLocaleDateString("en-CA");
+function initializeApp() {
+    updateDate();
+    updateTimerDisplay();
 
-document.getElementById("goalDate").min =
-  new Date().toLocaleDateString("en-CA");
+    const validPages = [
+        "dashboard",
+        "skills",
+        "planner",
+        "tasks",
+        "timer",
+        "goals",
+        "analytics",
+        "settings"
+    ];
 
-renderAll();
+    const requestedPage = window.location.hash.replace("#", "");
 
-const initialPage = location.hash.slice(1);
-const validPages = [
-  "dashboard", "skills", "planner",
-  "tasks", "time", "goals", "analytics"
-];
+    renderAll();
 
-if (validPages.includes(initialPage)) {
-  showPage(initialPage);
+    if (validPages.includes(requestedPage)) {
+        navigateTo(requestedPage);
+    } else {
+        navigateTo("dashboard");
+    }
 }
+
+initializeApp();
