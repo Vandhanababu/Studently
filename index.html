@@ -1,0 +1,346 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STUDENTLY | Student Performance Analyzer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">S</div>
+      <div>
+        <h2>STUDENTLY</h2>
+        <small>STUDENT ANALYTICS</small>
+      </div>
+    </div>
+
+    <div class="nav-label">WORKSPACE</div>
+    <nav>
+      <a href="#dashboard" class="nav-link active" data-section="dashboard">
+        <span>▦</span> Dashboard
+      </a>
+      <a href="#skills" class="nav-link" data-section="skills">
+        <span>◈</span> Skill Analyzer
+      </a>
+      <a href="#planner" class="nav-link" data-section="planner">
+        <span>▤</span> Study Planner
+      </a>
+      <a href="#tasks" class="nav-link" data-section="tasks">
+        <span>✓</span> My Tasks
+      </a>
+      <a href="#time" class="nav-link" data-section="time">
+        <span>◷</span> Time Tracker
+      </a>
+      <a href="#goals" class="nav-link" data-section="goals">
+        <span>◎</span> My Goals
+      </a>
+      <a href="#analytics" class="nav-link" data-section="analytics">
+        <span>▥</span> Analytics
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="upgrade-card">
+        <div class="upgrade-icon">✦</div>
+        <h3>Your future starts today.</h3>
+        <p>Small progress every day creates big achievements.</p>
+      </div>
+      <div class="profile-mini">
+        <div class="avatar">S</div>
+        <div>
+          <strong id="sideName">Student</strong>
+          <small>College Student</small>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <header class="topbar">
+      <div>
+        <span class="breadcrumb">Workspace / <b id="pageName">Dashboard</b></span>
+        <h2 id="welcomeTitle">Welcome back, Student!</h2>
+      </div>
+      <div class="top-actions">
+        <span class="today" id="todayDate"></span>
+        <button class="profile-button" id="profileButton">S</button>
+      </div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="page active-page">
+
+      <div class="hero">
+        <div>
+          <span class="hero-tag">YOUR PERSONAL GROWTH SPACE</span>
+          <h1>Build skills. Manage time.<br>Become your best self.</h1>
+          <p>Your journey to academic and professional success starts here.</p>
+          <button class="primary-btn" onclick="showPage('planner')">
+            Plan your day <span>→</span>
+          </button>
+        </div>
+        <div class="hero-decoration">✦</div>
+      </div>
+
+      <div class="section-heading">
+        <div>
+          <h2>Your Overview</h2>
+          <p>Here's how you're progressing.</p>
+        </div>
+        <span class="live-tag">● LIVE OVERVIEW</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-top"><span>Skills Tracked</span><span class="stat-icon purple">◇</span></div>
+          <h2 id="skillCount">0</h2>
+          <small>Skills in your profile</small>
+        </div>
+        <div class="stat-card">
+          <div class="stat-top"><span>Tasks Completed</span><span class="stat-icon green">✓</span></div>
+          <h2 id="taskCount">0</h2>
+          <small>Successfully completed</small>
+        </div>
+        <div class="stat-card">
+          <div class="stat-top"><span>Study Hours</span><span class="stat-icon orange">◷</span></div>
+          <h2 id="studyHours">0h</h2>
+          <small>Total tracked learning time</small>
+        </div>
+        <div class="stat-card">
+          <div class="stat-top"><span>Active Goals</span><span class="stat-icon blue">◎</span></div>
+          <h2 id="goalCount">0</h2>
+          <small>Goals you're working on</small>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="panel">
+          <div class="panel-heading">
+            <div><h3>Productivity Overview</h3><p>Your study activity</p></div>
+            <span class="small-pill">Weekly</span>
+          </div>
+          <div class="chart-container"><canvas id="productivityChart"></canvas></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-heading">
+            <div><h3>Daily Progress</h3><p>Task completion rate</p></div>
+          </div>
+          <div class="progress-circle" id="progressCircle">
+            <div><h2 id="progressPercent">0%</h2><small>Completed</small></div>
+          </div>
+          <p class="center-text" id="progressMessage">Start completing your tasks!</p>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="panel">
+          <div class="panel-heading">
+            <div><h3>Today's Priorities</h3><p>Your upcoming tasks</p></div>
+            <button class="text-btn" onclick="showPage('tasks')">View all →</button>
+          </div>
+          <div id="dashboardTasks" class="task-preview"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-heading">
+            <div><h3>Smart Insights</h3><p>Suggestions for your growth</p></div>
+            <span class="insight-icon">✦</span>
+          </div>
+          <div id="insights" class="insight-content">
+            <p>Start tracking your progress to receive personalized suggestions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SKILLS -->
+    <section id="skills" class="page">
+      <div class="section-heading">
+        <div><h2>Skill Analyzer</h2><p>Discover, develop and track your skills.</p></div>
+        <button class="primary-btn" onclick="openModal('skillModal')">+ Add Skill</button>
+      </div>
+      <div class="panel">
+        <div class="panel-heading"><h3>Your Skill Portfolio</h3><span class="small-pill">Personal growth</span></div>
+        <div id="skillList" class="skill-list"></div>
+      </div>
+    </section>
+
+    <!-- PLANNER -->
+    <section id="planner" class="page">
+      <div class="section-heading">
+        <div><h2>Study Planner</h2><p>Design a productive study routine.</p></div>
+        <button class="primary-btn" onclick="openModal('scheduleModal')">+ Add Schedule</button>
+      </div>
+      <div class="panel">
+        <div class="panel-heading"><h3>Your Study Schedule</h3><span class="small-pill">Daily planner</span></div>
+        <div id="scheduleList"></div>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section id="tasks" class="page">
+      <div class="section-heading">
+        <div><h2>My Tasks</h2><p>Organize your work and stay focused.</p></div>
+        <button class="primary-btn" onclick="openModal('taskModal')">+ Add Task</button>
+      </div>
+      <div class="task-filters">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="pending">Pending</button>
+        <button class="filter-btn" data-filter="completed">Completed</button>
+      </div>
+      <div class="panel"><div id="taskList"></div></div>
+    </section>
+
+    <!-- TIME TRACKER -->
+    <section id="time" class="page">
+      <div class="section-heading">
+        <div><h2>Time Tracker</h2><p>Understand where your time goes.</p></div>
+      </div>
+      <div class="timer-panel">
+        <span class="hero-tag">FOCUS SESSION</span>
+        <h2>Make every minute count.</h2>
+        <div id="timerDisplay">00:00:00</div>
+        <input id="timerSubject" placeholder="What are you studying today?">
+        <div class="timer-buttons">
+          <button class="primary-btn" id="startTimer">Start Session</button>
+          <button class="secondary-btn" id="stopTimer">Stop & Save</button>
+          <button class="secondary-btn" id="resetTimer">Reset</button>
+        </div>
+        <p id="timerStatus">Ready for your next productive session?</p>
+      </div>
+      <div class="panel">
+        <div class="panel-heading"><h3>Study History</h3></div>
+        <div id="timeHistory"></div>
+      </div>
+    </section>
+
+    <!-- GOALS -->
+    <section id="goals" class="page">
+      <div class="section-heading">
+        <div><h2>My Goals</h2><p>Set targets and turn them into achievements.</p></div>
+        <button class="primary-btn" onclick="openModal('goalModal')">+ Add Goal</button>
+      </div>
+      <div id="goalList" class="goal-grid"></div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section id="analytics" class="page">
+      <div class="section-heading">
+        <div><h2>Performance Analytics</h2><p>Measure your personal development.</p></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><span>Completion Rate</span><h2 id="analyticsCompletion">0%</h2></div>
+        <div class="stat-card"><span>Total Study Time</span><h2 id="analyticsHours">0h</h2></div>
+        <div class="stat-card"><span>Skills Developed</span><h2 id="analyticsSkills">0</h2></div>
+        <div class="stat-card"><span>Goals Achieved</span><h2 id="analyticsGoals">0</h2></div>
+      </div>
+      <div class="panel">
+        <div class="panel-heading"><h3>Skill Development</h3></div>
+        <div class="chart-container"><canvas id="skillsChart"></canvas></div>
+      </div>
+    </section>
+
+    <footer>© 2026 STUDENTLY. Designed for ambitious students.</footer>
+  </main>
+</div>
+
+<!-- SKILL MODAL -->
+<div class="modal" id="skillModal">
+  <div class="modal-content">
+    <button class="close-modal" onclick="closeModal('skillModal')">×</button>
+    <h2>Add a New Skill</h2>
+    <p>Track a skill you want to develop.</p>
+    <form id="skillForm">
+      <label>Skill Name</label>
+      <input id="skillName" required placeholder="e.g. Python, Communication">
+      <label>Category</label>
+      <select id="skillCategory"><option>Technical</option><option>Soft Skill</option><option>Academic</option><option>Creative</option></select>
+      <label>Current Proficiency (%)</label>
+      <input id="skillLevel" type="number" min="0" max="100" value="20" required>
+      <button class="primary-btn full-btn">Save Skill</button>
+    </form>
+  </div>
+</div>
+
+<!-- TASK MODAL -->
+<div class="modal" id="taskModal">
+  <div class="modal-content">
+    <button class="close-modal" onclick="closeModal('taskModal')">×</button>
+    <h2>Create a Task</h2>
+    <p>What do you need to accomplish?</p>
+    <form id="taskForm">
+      <label>Task Name</label>
+      <input id="taskName" required placeholder="e.g. Complete DBMS assignment">
+      <label>Priority</label>
+      <select id="taskPriority"><option>High</option><option>Medium</option><option>Low</option></select>
+      <label>Due Date</label>
+      <input id="taskDate" type="date" required>
+      <button class="primary-btn full-btn">Create Task</button>
+    </form>
+  </div>
+</div>
+
+<!-- SCHEDULE MODAL -->
+<div class="modal" id="scheduleModal">
+  <div class="modal-content">
+    <button class="close-modal" onclick="closeModal('scheduleModal')">×</button>
+    <h2>Add Study Session</h2>
+    <p>Build your daily timetable.</p>
+    <form id="scheduleForm">
+      <label>Subject / Activity</label>
+      <input id="scheduleSubject" required placeholder="e.g. Mathematics">
+      <label>Start Time</label>
+      <input id="scheduleTime" type="time" required>
+      <label>Duration (minutes)</label>
+      <input id="scheduleDuration" type="number" min="1" value="60" required>
+      <button class="primary-btn full-btn">Add Schedule</button>
+    </form>
+  </div>
+</div>
+
+<!-- GOAL MODAL -->
+<div class="modal" id="goalModal">
+  <div class="modal-content">
+    <button class="close-modal" onclick="closeModal('goalModal')">×</button>
+    <h2>Set a New Goal</h2>
+    <p>Define what success looks like.</p>
+    <form id="goalForm">
+      <label>Goal Title</label>
+      <input id="goalName" required placeholder="e.g. Learn JavaScript">
+      <label>Target Date</label>
+      <input id="goalDate" type="date" required>
+      <button class="primary-btn full-btn">Save Goal</button>
+    </form>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div class="modal" id="profileModal">
+  <div class="modal-content">
+    <button class="close-modal" onclick="closeModal('profileModal')">×</button>
+    <h2>Your Profile</h2>
+    <form id="profileForm">
+      <label>Your Name</label>
+      <input id="profileName" required placeholder="Enter your name">
+      <button class="primary-btn full-btn">Save Profile</button>
+    </form>
+    <button class="secondary-btn full-btn" id="clearData">Reset All Data</button>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
